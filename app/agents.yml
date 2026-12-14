@@ -1,0 +1,34 @@
+version: "3.8"
+services:
+  node-exporter:
+    image: prom/node-exporter:latest
+    command: ["--path.rootfs=/host"]
+    volumes:
+      - /:/host:ro,rslave
+    networks:
+      - hostnet
+    deploy:
+      mode: global
+      placement:
+        # dr-vm runs its own exporters (jobs dr-node / dr-cadvisor)
+        constraints: [node.labels.site != dr]
+  cadvisor:
+    image: ghcr.io/google/cadvisor:0.56.2
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    ports:
+      - target: 8080
+        published: 8080
+        mode: host
+    deploy:
+      mode: global
+      placement:
+        constraints: [node.labels.site != dr]
+networks:
+  hostnet:
+    external: true
+    name: host

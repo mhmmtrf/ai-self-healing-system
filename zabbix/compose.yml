@@ -1,0 +1,50 @@
+# Zabbix 8.0 LTS - infrastructure monitoring (pfSense via SNMP, Veeam, NAS, hosts)
+# Prometheus stays responsible for containers and the AI detector; Zabbix data is shown in Grafana.
+name: zabbix
+services:
+  db:
+    image: postgres:16-alpine
+    env_file: ./secrets/db.env
+    volumes:
+      - zbx-db:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  server:
+    image: zabbix/zabbix-server-pgsql:alpine-8.0-latest
+    init: true
+    env_file: ./secrets/db.env
+    environment:
+      DB_SERVER_HOST: db
+      ZBX_CACHESIZE: 64M
+      ZBX_STARTPOLLERS: 5
+      ZBX_STARTPINGERS: 2
+      ZBX_SSLCALOCATION: /var/lib/zabbix/ssl/ssl_ca
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ./ssl_ca:/var/lib/zabbix/ssl/ssl_ca:ro
+      - ./ssl_ca/ca-bundle.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    depends_on: [db]
+    restart: unless-stopped
+
+  web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-8.0-latest
+    env_file: ./secrets/db.env
+    environment:
+      DB_SERVER_HOST: db
+      ZBX_SERVER_HOST: server
+      PHP_TZ: Asia/Muscat
+    ports: ["8082:8080"]
+    depends_on: [server]
+    networks:
+      default: {}
+      monitoring:
+        aliases: [zabbix-web]   # Grafana (monitoring stack) reaches the API at http://zabbix-web:8080
+    restart: unless-stopped
+
+volumes:
+  zbx-db:
+
+networks:
+  monitoring:
+    external: true
+    name: monitoring_default

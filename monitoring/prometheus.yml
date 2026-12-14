@@ -1,0 +1,68 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+rule_files:
+  - /etc/prometheus/alert.rules.yml
+
+scrape_configs:
+  - job_name: web-probe
+    metrics_path: /probe
+    params:
+      module: [http_fast]
+    static_configs:
+      - targets: ['http://192.168.10.20/']
+        labels: {node: vm2-app}
+      - targets: ['http://192.168.10.21/']
+        labels: {node: vm3-swarm}
+      - targets: ['http://192.168.10.50/']
+        labels: {node: vip}
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+  - job_name: postgres
+    static_configs:
+      - targets: ['192.168.10.20:9187']
+        labels:
+          node: vm2-app
+          service: app_db
+  - job_name: ai-detector
+    static_configs:
+      - targets: ['ai-detector:9105']
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: node
+    static_configs:
+      - targets: ['192.168.10.20:9100']
+        labels: {node: vm2-app}
+      - targets: ['192.168.10.21:9100']
+        labels: {node: vm3-swarm}
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ['192.168.10.20:8080']
+        labels: {node: vm2-app}
+      - targets: ['192.168.10.21:8080']
+        labels: {node: vm3-swarm}
+
+  # DR site (Google Cloud, via WireGuard) - separate jobs, not used by main-site rules / AI detector
+  - job_name: dr-node
+    static_configs:
+      - targets: ['192.168.20.20:9100']
+        labels: {node: dr-vm, site: dr}
+
+  - job_name: dr-cadvisor
+    static_configs:
+      - targets: ['192.168.20.20:8080']
+        labels: {node: dr-vm, site: dr}

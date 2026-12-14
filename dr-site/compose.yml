@@ -1,0 +1,42 @@
+# Standby stack on dr-vm (DR site) - same images and settings as the Swarm stack "app" on VM2.
+# Created but not started (warm standby). Started by the L3 failover procedure after approval.
+name: standby
+
+services:
+  web:
+    image: nginx:1.27-alpine
+    ports:
+      - "8081:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./portal.html:/usr/share/nginx/html/index.html:ro
+    depends_on: [api]
+    restart: unless-stopped
+
+  api:
+    image: traefik/whoami:latest
+    hostname: dr-api
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: appdb
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d appdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  db-data:
+
+secrets:
+  db_password:
+    file: ./db_password

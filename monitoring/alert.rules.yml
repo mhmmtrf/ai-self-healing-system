@@ -1,0 +1,49 @@
+groups:
+  - name: self-healing
+    rules:
+      - alert: NetTimeout
+        expr: probe_success{job="web-probe",node=~"vm2-app|vm3-swarm"} == 0 or probe_duration_seconds{job="web-probe",node=~"vm2-app|vm3-swarm"} > 1
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "Web on {{ $labels.node }} times out or answers slower than 1 s"
+      - alert: DBDown
+        expr: absent(pg_database_size_bytes{job="postgres"}) or max(pg_up{job="postgres"}) == 0
+        for: 30s
+        labels:
+          severity: critical
+          node: vm2-app
+          service: app_db
+        annotations:
+          summary: "PostgreSQL (app_db) does not answer the exporter"
+      - alert: NodeDown
+        expr: up{job="node"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "Node {{ $labels.node }} is unreachable"
+
+      - alert: HighCPU
+        expr: 100 - (avg by (node) (rate(node_cpu_seconds_total{job="node",mode="idle"}[1m])) * 100) > 85
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "CPU on {{ $labels.node }} above 85%"
+
+      - alert: HighMemory
+        expr: (1 - node_memory_MemAvailable_bytes{job="node"} / node_memory_MemTotal_bytes{job="node"}) * 100 > 90
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Memory on {{ $labels.node }} above 90%"
+
+      - alert: ContainerDown
+        expr: |
+          (time() - max by (container_label_com_docker_swarm_service_name)
+            (container_last_seen{container_label_com_docker_swarm_service_name="app_web"}) > 30)
+          or absent(container_last_seen{container_label_com_docker_swarm_service_name="app_web"})
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "Web container is not running"

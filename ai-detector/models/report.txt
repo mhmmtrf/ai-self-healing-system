@@ -1,0 +1,70 @@
+data gaps (>60 s), 180 s dropped after each: 4
+  vm2-app    19 Nov 13:59 -> 22 Nov 15:11  (4392 min gap)
+  vm2-app    22 Nov 17:07 -> 29 Nov 18:28  (10160 min gap)
+  vm3-swarm  19 Nov 14:00 -> 22 Nov 15:11  (4392 min gap)
+  vm3-swarm  22 Nov 17:07 -> 29 Nov 18:28  (10160 min gap)
+samples per class:
+label
+normal            2538
+cpu_stress          81
+mem_pressure        81
+container_down      35
+
+=== Stage 1 Isolation Forest (test set, anomaly vs normal) ===
+              precision    recall  f1-score   support
+
+      normal      0.974     0.990     0.982       675
+     anomaly      0.821     0.640     0.719        50
+
+    accuracy                          0.966       725
+   macro avg      0.897     0.815     0.850       725
+weighted avg      0.963     0.966     0.964       725
+
+=== Stage 2 Random Forest alone (test set) ===
+                precision    recall  f1-score   support
+
+container_down      0.769     1.000     0.870        10
+    cpu_stress      1.000     1.000     1.000        18
+  mem_pressure      1.000     1.000     1.000        22
+        normal      1.000     0.996     0.998       675
+
+      accuracy                          0.996       725
+     macro avg      0.942     0.999     0.967       725
+  weighted avg      0.997     0.996     0.996       725
+
+=== Two-stage IF -> RF (test set) ===
+                precision    recall  f1-score   support
+
+container_down      0.000     0.000     0.000        10
+    cpu_stress      1.000     1.000     1.000        18
+  mem_pressure      1.000     0.636     0.778        22
+        normal      0.974     1.000     0.987       675
+
+      accuracy                          0.975       725
+     macro avg      0.744     0.659     0.691       725
+  weighted avg      0.962     0.975     0.967       725
+
+=== Final: IF anomaly OR RF confidence >= 0.8 (test set) ===
+                precision    recall  f1-score   support
+
+container_down      0.769     1.000     0.870        10
+    cpu_stress      1.000     1.000     1.000        18
+  mem_pressure      1.000     1.000     1.000        22
+        normal      1.000     0.996     0.998       675
+
+      accuracy                          0.996       725
+     macro avg      0.942     0.999     0.967       725
+  weighted avg      0.997     0.996     0.996       725
+
+=== Detection latency (test fault episodes) ===
+  container_down  vm3-swarm  54 s
+  container_down  vm3-swarm  54 s
+  cpu_stress      vm3-swarm  37 s
+  mem_pressure    vm3-swarm  16 s
+  cpu_stress      vm2-app    44 s
+  cpu_stress      vm3-swarm  45 s
+  mem_pressure    vm3-swarm  11 s
+  mem_pressure    vm3-swarm  16 s
+  cpu_stress      vm2-app    41 s
+  mem_pressure    vm2-app    28 s
+  mean 35 s, median 39 s, detected 10/10  (rule baseline: 79 s)
